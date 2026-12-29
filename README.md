@@ -1,52 +1,97 @@
-# ku
+<h1 align="center">fleet-terminal</h1>
 
-```
-\|/          (__)
-     `\------(oo)
-       ||    (__)
-       ||w--||     \|/
-   \|/
-```
+<p align="center">A fast, keyboard-driven Kubernetes TUI for browsing resources, editing objects, following logs, and shelling into pods without leaving the terminal.</p>
 
-`ku` is short for **KU**bernetes. It is also the Norwegian word for cow.
+<p align="center">
+  <img src="https://img.shields.io/github/stars/Heku09/fleet-terminal?style=social" alt="GitHub stars">
+  <img src="https://img.shields.io/github/last-commit/Heku09/fleet-terminal" alt="Last commit">
+  <img src="https://img.shields.io/github/issues/Heku09/fleet-terminal" alt="Open issues">
+  <img src="https://img.shields.io/github/languages/top/Heku09/fleet-terminal" alt="Top language: Go">
+</p>
 
-A fast, keyboard-driven Kubernetes TUI. Browse any resource, read and edit
-objects, follow logs, port-forward Services, and open a shell in a pod, without
-leaving the terminal.
+## Table of Contents
 
-Looking for a mouse-driven Kubernetes UI? Try [st8ks](https://github.com/bjarneo/st8ks).
+- [Introduction](#introduction)
+- [What it does](#what-it-does)
+- [Features](#features)
+- [Quick start / Installation](#quick-start--installation)
+- [Usage](#usage)
+- [Modes](#modes)
+- [Impersonation](#impersonation)
+- [Configuration](#configuration)
+- [Project structure](#project-structure)
+- [Development](#development)
+- [Contributing](#contributing)
+- [License](#license)
+- [Provenance and credits](#provenance-and-credits)
 
-Inspired by k9s, Lens, and lazygit.
+## Introduction
 
-https://github.com/user-attachments/assets/48756c6b-00ae-470d-8fb5-3f93ecbd46df
+`fleet-terminal` is a Kubernetes terminal user interface written in Go. Its
+name is `ku`, short for **KU**bernetes. The tool is built with Bubble Tea and
+client-go, and it is designed for people who prefer working from the keyboard.
 
-## Install
+The interface is inspired by k9s, Lens, and lazygit. It lets you move between
+resource types, read and edit objects, follow logs, port-forward Services, and
+open a shell in a pod, all in one terminal session.
 
-Install the latest release with the installer:
+## What it does
+
+- Browses any Kubernetes resource, including custom resources (CRDs).
+- Shows server-rendered tables with the same columns as `kubectl get`.
+- Displays raw YAML, config summaries, and logs for selected objects.
+- Edits objects in your editor, deletes them, scales them, restarts rollouts, and triggers CronJobs.
+- Opens a shell in pods or nodes and port-forwards Services.
+- Starts in a read-only mode by default, so accidental changes are blocked until you opt in.
+
+## Features
+
+| Area | Capability |
+| --- | --- |
+| Launch | Cockpit overview with cluster health, CPU and memory bars (used, requested, free), pod and deployment status, and recent warnings |
+| Navigation | Left resource nav, `Tab` to switch panes, status bar with the keys that currently work |
+| Resources | Server-rendered tables for any resource, including CRDs |
+| Inspection | Config summaries, raw YAML, logs, `kubectl` command preview (`C`) |
+| Docs | `O` opens upstream Kubernetes docs for known resources |
+| Operations | Edit-in-editor, delete, scale, restart, CronJob trigger, cordon, drain |
+| Access | Shell into pods or nodes, Service port-forward |
+| Theming | ANSI colors that follow your terminal in light or dark mode, Tokyo Night fallback |
+| Sidebar | Customizable menu through an optional config file |
+| Plugins | Bind keys to external commands with the selected row's context |
+| Session | Remembers your last context and namespace |
+
+## Quick start / Installation
+
+The upstream project provides an installer script, `install.sh`, which is
+tracked in this repository. Building from source requires **Go 1.26.3 or newer**.
+Running `ku` requires a reachable Kubernetes cluster.
+
+Clone the repository and install from the working tree:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bjarneo/ku/main/install.sh | sh
-```
-
-Or with Go:
-
-```bash
-go install github.com/bjarneo/ku@latest
-```
-
-Or from a clone:
-
-```bash
+git clone https://github.com/Heku09/fleet-terminal.git
+cd fleet-terminal
 make install   # builds and installs to ~/.local/bin, /usr/local/bin, or your last $PATH dir
+```
+
+Or build a binary in the current directory:
+
+```bash
 go build -o ku .
+./ku
 ```
 
-Building from source requires Go 1.26.3+. Running ku requires a reachable
-cluster.
+Or run the installer script from the clone:
 
-## Quick start
-
+```bash
+sh install.sh
 ```
+
+## Usage
+
+Start `ku` with the current context and the namespace you last used:
+
+```bash
 ku                       # current context, remembered namespace
 ku -n kube-system        # start in a namespace
 ku --resource deploy     # start on a resource type
@@ -62,71 +107,65 @@ edit mode.
 
 ## Modes
 
-`ku` starts read-only. Every mutating or live access action is off: edit,
-delete, rollout restart, scale, CronJob trigger, cordon, drain, shell into pods
-or nodes, and Service port-forward. Read, describe, YAML, logs, and the
-`kubectl` command preview still work. For all you fat-fingers out there, your
-cluster is safe.
+`ku` starts in **read-only** mode. In this mode the following actions are
+disabled: edit, delete, rollout restart, scale, CronJob trigger, cordon, drain,
+shell into pods or nodes, and Service port-forward. Reading, describing, YAML,
+logs, and the `kubectl` command preview still work.
 
-To make changes, press `Shift+E` or open the command palette (`Ctrl+K`) and pick
-"Enter edit mode", then confirm the prompt. The header chip flips from a green
-`● READ-ONLY` to a red `● EDIT`, and the mutating keys come back. Press
-`Shift+E` again or pick "Return to read-only" to switch back. Pass `--edit` to
-start in edit mode instead.
+To make changes, press `Shift+E`, or open the command palette (`Ctrl+K`), choose
+"Enter edit mode", and confirm the prompt. The header chip changes from a green
+`● READ-ONLY` to a red `● EDIT`. Press `Shift+E` again, or choose "Return to
+read-only", to switch back. Pass `--edit` to start in edit mode.
 
-`--dev` switches to a developer view that hides cluster admin resources (nodes,
-persistent volumes, storage classes, namespaces, events) and disables node
-operations. CRD discovery is off too. Use it when you only manage your own app.
-It composes with edit mode.
+The `--dev` flag switches to a developer view. It hides cluster admin resources
+(nodes, persistent volumes, storage classes, namespaces, events), disables node
+operations, and turns off CRD discovery. It can be combined with edit mode.
 
-```
+```bash
 ku                       # read-only, full nav
 ku --edit                # edit mode, full nav
 ku --dev                 # read-only, developer view
 ku --dev --edit          # edit mode, developer view
 ```
 
-Disabled keys are dropped from the footer hints and the command palette, and `?`
-summarizes the active mode.
+Disabled keys are removed from the footer hints and the command palette, and
+`?` summarizes the active mode.
 
 ## Impersonation
 
-`--as`, `--as-group` and `--as-uid` work like their kubectl counterparts. Every
-call in the session acts as that identity, which is the way to reach objects
-your own kubeconfig user may not touch.
+`--as`, `--as-group`, and `--as-uid` work like their kubectl counterparts. Every
+call in the session acts as the identity you specify, which is useful for
+reaching objects your own kubeconfig user cannot access.
 
-```
+```bash
 ku --edit --as system:admin
 ku --edit --as system:admin --as-group system:masters
 ```
 
-`--as-group` is repeatable. Groups and a uid need a user, so `--as-group` on its
-own is rejected before the session starts.
+`--as-group` is repeatable. Groups and a UID require a user, so `--as-group` on
+its own is rejected before the session starts.
 
 The header shows an `as` chip while impersonation is active. Impersonation is
-per-invocation: it is never written to
-`state.json`, so the next launch is back to your own identity. It also does not
-relax the read-only default, so writes still need `--edit` or `Shift+E`.
+per invocation and is never written to `state.json`. It does not relax the
+read-only default, so writes still require `--edit` or `Shift+E`.
 
 ## Configuration
 
-`ku` reads an optional config file from `~/.config/ku/config.yaml` for sidebar
-customization and plugin shortcuts, and stores session state in
+`ku` reads an optional config file at `~/.config/ku/config.yaml`. It is used for
+sidebar customization and plugin shortcuts. Session state is stored in
 `~/.config/ku/state.json`.
-
-### Add custom resources (CRDs) to the sidebar
-
-The sidebar lists common built-in resources by default. CRDs are not shown until
-you add them. Seed the config, then edit the `sidebar:` list:
 
 ```bash
 ku config init     # write ~/.config/ku/config.yaml with the defaults
 ku config path     # print the config file location
 ```
 
-Add an item under any section (or a new one). The `resource` field accepts a
-plural, singular, kind, short name, or group-qualified key. Use the
-group-qualified form (`<plural>.<group>`) to avoid ambiguity:
+### Adding CRDs to the sidebar
+
+The sidebar lists common built-in resources by default. CRDs appear only after
+you add them to the `sidebar:` list. The `resource` field accepts a plural,
+singular, kind, short name, or group-qualified key. The group-qualified form
+(`<plural>.<group>`) avoids ambiguity.
 
 ```yaml
 sidebar:
@@ -142,9 +181,9 @@ dropped, and empty sections are hidden.
 
 ### Plugins
 
-Bind a key to an external command. The command gets the selected row as
-`$NAMESPACE`, `$NAME`, `$RESOURCE`, `$CONTEXT` and `$CLUSTER`, both expanded in
-`args` and exported to its environment:
+A plugin binds a key to an external command. The selected row is available as
+`$NAMESPACE`, `$NAME`, `$RESOURCE`, `$CONTEXT`, and `$CLUSTER`. These variables
+are expanded in `args` and exported to the command's environment.
 
 ```yaml
 plugins:
@@ -156,36 +195,94 @@ plugins:
     background: true
 ```
 
-Without `background: true` the command runs in the embedded terminal. Plugins
-show in the footer, the palette and `?` for the resources they are scoped to.
+Without `background: true`, the command runs in the embedded terminal. Plugins
+appear in the footer, the palette, and `?` for the resources they are scoped to.
 
-See [Configuration](docs/configuration.md) for the full reference.
+For the full reference, see [docs/configuration.md](docs/configuration.md).
 
-## Highlights
+## Project structure
 
-- A cockpit overview on launch: cluster health, CPU and memory bars split into used, requested and free, pod and deployment status, and recent warnings.
-- Server-rendered tables for any resource, the same columns as `kubectl get`, including CRDs.
-- lazygit-style layout: a left resource nav, `Tab` between panes, and a status bar that always shows the keys that work right now.
-- Config summaries, raw YAML, logs, Service port-forward, edit-in-editor, shell into pods or nodes, delete, scale, restart, and CronJob trigger, all inside the TUI.
-- ANSI colors that match your terminal in light or dark mode, with Tokyo Night as a fallback (`--theme tokyonight`).
-- A customizable sidebar menu via an optional config file (`ku config init`): add CRDs like HPAs, KEDA ScaledObjects, or OpenTelemetry collectors.
-- Plugins: bind a key to any external command with the selected row's namespace, name, resource, context and cluster, detached or in the embedded terminal.
-- `C` shows the equivalent `kubectl` command, and `O` opens upstream Kubernetes docs for known resources.
-- Remembers your last context and namespace.
+```text
+.
+├── main.go                 # entry point and CLI flags
+├── main_test.go
+├── install.sh              # installer script
+├── Makefile                # includes the install target
+├── go.mod / go.sum
+├── internal/
+│   ├── k8s/                # Kubernetes access: clients, tables, logs, exec,
+│   │                       #   port-forward, nodes, metrics, CRDs, impersonation
+│   ├── ui/                 # Bubble Tea views, keys, themes, sidebar, plugins
+│   └── upgrade/            # self-update and checksum verification
+├── docs/
+│   ├── README.md           # documentation index
+│   ├── getting-started.md
+│   ├── configuration.md
+│   ├── keybindings.md
+│   └── features.md
+├── .github/workflows/
+│   └── release.yml         # release workflow
+├── AGENTS.md
+└── CLAUDE.md
+```
 
-## Docs
+<details>
+<summary>Documentation links</summary>
 
+- [Documentation index](docs/README.md)
 - [Getting started](docs/getting-started.md)
 - [Configuration](docs/configuration.md)
 - [Keybindings](docs/keybindings.md)
 - [Features](docs/features.md)
 
-Full index: [docs/](docs/README.md).
+</details>
+
+## Development
+
+Build and test from the repository root:
+
+```bash
+go build -o ku .
+go test ./...
+```
+
+Install the binary with the Makefile:
+
+```bash
+make install
+```
+
+The `internal/k8s` package contains the Kubernetes access layer, and
+`internal/ui` contains the terminal interface. Each has accompanying `_test.go`
+files. Contributors and AI coding agents should also read `AGENTS.md` and
+`CLAUDE.md` before making changes.
+
+## Contributing
+
+Contributions are welcome. A typical workflow looks like this:
+
+```bash
+git checkout -b my-change
+go test ./...
+gofmt -l .
+git commit -am "Describe your change"
+git push origin my-change
+```
+
+Then open a pull request against `Heku09/fleet-terminal` on GitHub. Keep changes
+focused, and include tests for new behavior in the relevant `_test.go` file.
 
 ## License
 
-[MIT](LICENSE)
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for the
+full text.
 
-## Created by
+## Provenance and credits
 
-[x.com/iamdothash](https://x.com/iamdothash)
+This project is based on [ku](https://github.com/bjarneo/ku) by bjarneo, a
+fast, keyboard-driven Kubernetes TUI written in Go. All credit for the original
+design and implementation goes to its author and contributors.
+
+This repository is maintained by Heku09. Its git history has been re-authored
+to this owner, so commits here do not reflect the original authorship history
+of the upstream project.
